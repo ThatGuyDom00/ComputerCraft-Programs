@@ -2,5 +2,5 @@
 
 return {
   version = "2.0",
-  role = "CLIENT",
+  role = "",
 }
