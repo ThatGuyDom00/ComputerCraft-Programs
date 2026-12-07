@@ -42,8 +42,21 @@ local function drawHeader(target, w)
     target.clearLine()
     target.setBackgroundColor(colors.black)
     target.setTextColor(colors.green)
+    local rednetStatus = "[OFF]"
+        if env and env.rednetEnabled then
+            rednetStatus = "[ON]"
+        end
+    local headerNet = ("[NET] - %s"):format(rednetStatus)
     local header = ("DomOS v.%s | TERMINAL: %s"):format(config.version or "?", config.role or "?")
-    target.write(header:sub(1, w))
+    local maxHeaderWidth = w - #headerNet - 1
+    target.write(header:sub(1, maxHeaderWidth))
+    local netX = w - #headerNet + 1
+    target.setCursorPos(netX, 1)
+    if rednetStatus == "[OFF]" then
+        target.setTextColor(colors.red)
+    end
+    target.write(headerNet)
+    target.setTextColor(colors.green)
     target.setCursorPos(1, 2)
     target.write(string.rep("-", w))
 end
@@ -72,7 +85,7 @@ local splashArt = [[
  |____/ \___/|_| |_| |_|\___/|____/ 
                                                                                                               
                                                                                                     
-"Destroying CPU Architecture since 1997(c)"   
+"Destroying CPU Architecture since 1997(r)"   
 
 ]]
 local lines = {}

@@ -131,6 +131,7 @@ for _, entry in pairs(peripherals) do
     end
 end
 if modemsOpened > 0 then
+    nl()
     sPrint("REDNET CONNECTION VALIDATED.")
     rednetEnabled = true
     nl()
@@ -210,7 +211,6 @@ if config.primaryMonitor and config.primaryMonitor ~= "" then
 end
 
 local env = {
-    peripherals = peripherals,
     rednetEnabled = rednetEnabled,
 }
 
