@@ -1,8 +1,16 @@
 -- DomOS Runtime Enviroment
-local configFn = loadfile("osconfig.lua")
 local success, config = pcall(function() return loadfile("osconfig.lua")() end)
 if not success or type(config) ~= "table" then
-    config = { version = "UNKNOWN", role = "UNKNOWN" }
+    term.setTextColor(colors.red)
+    print("WARNING: DomOS CONFIG UNVERIFIED. PLEASE CHECK ~/osconfig.lua")
+    print("PRESS ANY KEY TO CONTINUE STARTUP")
+    os.pullEvent("key")
+    config = {
+        version = "UNKNOWN",
+        role = "UNKNOWN",
+        primaryMonitor = "",
+    }
+    term.setTextColor(colors.green)
 end
 local env = {}
 if fs.exists("env.dat") then
@@ -10,15 +18,15 @@ if fs.exists("env.dat") then
     local envData = envFile.readAll()
     envFile.close()
 
-    local success, loadedEnv = pcall(textutils.unserialize, envData)
-    if success and loadedEnv then
+    local envSuccess, loadedEnv = pcall(textutils.unserialize, envData)
+    if envSuccess and loadedEnv then
         env = loadedEnv
     end
 end
 local function getTarget()
     local monitorName = config.primaryMonitor
     
-    if monitorName then
+    if monitorName and monitorName ~= "" then
         local monitor = peripheral.wrap(monitorName)
         if monitor then
             local w, h = monitor.getSize()
@@ -26,7 +34,7 @@ local function getTarget()
         end
     end
     local w, h = term.getSize()
-    return term, w, h
+    return term.current(), w, h
 end
 
 local function drawHeader(target, w)
@@ -34,7 +42,8 @@ local function drawHeader(target, w)
     target.clearLine()
     target.setBackgroundColor(colors.black)
     target.setTextColor(colors.green)
-    target.write("DomOS v." .. config.version .. " | TERMINAL: " .. config.role)
+    local header = ("DomOS v.%s | TERMINAL: %s"):format(config.version or "?", config.role or "?")
+    target.write(header:sub(1, w))
     target.setCursorPos(1, 2)
     target.write(string.rep("-", w))
 end
@@ -44,17 +53,9 @@ local function drawFooter(target, w, h)
     target.clearLine()
     target.setBackgroundColor(colors.green)
     target.setTextColor(colors.black)
-    target.write("[CTRL+R] REBOOT | [CTRL+T] SHUTDOWN ")
+    target.write("[CTRL+R] REBOOT | [CTRL+T] SHELL ")
     target.setBackgroundColor(colors.black)
     target.setTextColor(colors.green)
-end
-
-local function clearConsole(target, h)
-    for y = 3, h - 1 do
-        target.setCursorPos(1, y)
-        target.clearLine()
-    end
-    target.setCursorPos(1, 3)
 end
 
 local target, w, h = getTarget()
@@ -75,7 +76,7 @@ local splashArt = [[
 
 ]]
 local lines = {}
-for line in string.gmatch(splashArt, "[^\n]+") do
+for line in (splashArt .. "\n"):gmatch("(.-)\n") do
     table.insert(lines, line)
 end
 
@@ -100,6 +101,7 @@ for i = 1, w - 4 do
     sleep(0.05)
 end
 sleep(2)
+
 while true do
     target, w, h = getTarget()
     target.clear()
@@ -107,41 +109,28 @@ while true do
     drawFooter(target, w, h)
     target.setCursorPos(1, 3)
     target.write("DomOS> ")
-
     local input = read()
+    
     if input == "reboot" then
         os.reboot()
     elseif input == "shutdown" then
         os.shutdown()
     elseif input == "clear" then
+        target.clear()
     elseif input ~= "" then
-        clearConsole(target, h)
-        
-        local program = shell.resolveProgram(input)
-        if not program then
-            target.setTextColor(colors.yellow)
-            target.write("WARNING: COMMAND '" .. input .. "' not found.\n")
-            target.setTextColor(colors.green)
-            target.setCursorPos(1, 4)
-            target.write("[PRESS ANY KEY TO RETURN TO DomOS]")
-            os.pullEvent("key")
-        else
+        local consoleWin = window.create(target, 1, 3, w, h - 3)
+        term.redirect(consoleWin)
 
-            if target ~= term then
-                term.redirect(target)
-            end
-
-            local cmdSuccess, err = pcall(shell.run, input)
-
-            term.redirect(term.native())
-
-            if not cmdSuccess then
-                target.setTextColor(colors.red)
-                target.write("ERROR: " .. tostring(err))
-                target.setTextColor(colors.green)
-            end
-            target.write("\n[PRESS ANY KEY TO RETURN TO DomOS]")
-            os.pullEvent("key")
+        local cmdSuccess, err = pcall(shell.run, input)
+        if not cmdSuccess then
+            term.setTextColor(colors.red)
+            print("ERROR: " .. tostring(err))
+            term.setTextColor(colors.green)
         end
+
+        print("\n[PRESS ANY KEY TO RETURN TO DomOS]")
+        os.pullEvent("key")
+
+        term.redirect(term.native())
     end
 end

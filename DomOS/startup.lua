@@ -1,8 +1,9 @@
 -- DomOS 2.0 startup script
 
 -- Utility functions
+local defaultRate = 20 -- default rate of text speed: characters per second.
+local fastRate = 30 -- see above, but for faster typing.
 local function sPrint(text, rate)
-    local defaultRate = 20 -- Default rate of printing (characters per second)
     if not rate then
         rate = defaultRate
     end
@@ -24,6 +25,14 @@ end
 
 local function sPrintUpper(text, rate)
     sPrint(string.upper(text), rate)
+end
+
+local function saveConfig(cfg)
+    local file = fs.open("osconfig.lua", "w")
+    file.writeLine("-- DomOS config file")
+    file.writeLine("")
+    file.writeLine("return " .. textutils.serialize(cfg))
+    file.close()
 end
 
 -- Load and validate the config file
@@ -54,7 +63,7 @@ nl()
 sPrint("DETECTING PERIPHERALS . . .")
 nl()
 color("yellow")
-sPrint("DO NOT ADD OR REMOVE ANY PERIPHERALS DURING THIS PROCESS!", 30)
+sPrint("DO NOT ADD OR REMOVE ANY PERIPHERALS DURING THIS PROCESS!", fastRate)
 nl()
 resetColor()
 local numPeripherals = 0
@@ -102,10 +111,8 @@ if roleIndex == nil or roleIndex < 1 or roleIndex > #roles then
     os.reboot()
 end
 sPrintUpper("ROLE SELECTED: " .. roles[roleIndex])
-local file = fs.open("osconfig.lua", "w")
 config.role = roles[roleIndex]
-file.writeLine("-- DomOS config file\n\nreturn " .. textutils.serialize(config))
-file.close()
+saveConfig(config)
 nl()
 sPrint("CONFIGURATION SAVED.")
 nl()
@@ -136,7 +143,7 @@ else
 end
 
 -- Monitor Setup
-if config.primaryMonitor ~= "" then
+if config.primaryMonitor and config.primaryMonitor ~= "" then
 sPrint("PRIMARY MONITOR DETECTED FROM CONFIG.")
 nl()
 elseif config.primaryMonitor == "" then
@@ -153,17 +160,16 @@ elseif config.primaryMonitor == "" then
         nl()
     elseif #monitorNames == 1 then
         sPrintUpper("PRIMARY MONITOR SET TO " .. monitorNames[1] .. " SIDE.")
-        local file = fs.open("osconfig.lua", "w")
         config.primaryMonitor = monitorNames[1]
-        file.writeLine("-- DomOS config file\n\nreturn " .. textutils.serialize(config))
-        file.close()
+        saveConfig(config)
         sPrint("CONFIGURATION SAVED.")
         nl()
     elseif #monitorNames >= 2 then
+        -- Note: CTRL+T here will hard exit - desired behaviour. 
         sPrint("MULTIPLE MONITORS DETECTED. PLEASE SELECT SIDE FOR PRIMARY MONITOR:")
         nl()
-        for i, mName in ipairs(monitorNames) do
-            print("[" .. i .. "] " .. string.upper(mName))
+        for _, mName in ipairs(monitorNames) do
+            print("[ " .. string.upper(mName) .. " ]")
         end
 
         local validMonitor = false
@@ -172,13 +178,11 @@ elseif config.primaryMonitor == "" then
             local monitorInputRaw = read()
             local monitorInput = string.lower(monitorInputRaw)
 
-            for i, mName in ipairs(monitorNames) do
+            for _, mName in ipairs(monitorNames) do
                 if monitorInput == mName then
                     validMonitor = true
-                    local file = fs.open("osconfig.lua", "w")
                     config.primaryMonitor = monitorInput
-                    file.writeLine("-- DomOS config file\n\nreturn " .. textutils.serialize(config))
-                    file.close()
+                    saveConfig(config)
                     sPrint("CONFIGURATION SAVED.")
                     nl()
                     break
@@ -192,11 +196,11 @@ elseif config.primaryMonitor == "" then
         end
     end
 end
-if config.primaryMonitor then
+if config.primaryMonitor and config.primaryMonitor ~= "" then
     local monitor = peripheral.wrap(config.primaryMonitor)
     if monitor then
         monitor.clear()
-        monitor.setTextScale(0.5)
+        monitor.setTextScale(1)
     else
         color("yellow")
         sPrint("NO MONITOR FOUND. SOME PROGRAMS MAY NOT FUNCTION CORRECTLY.")
