@@ -1,47 +1,14 @@
 -- DomOS Runtime Enviroment
-local success, config = pcall(function() return loadfile("osconfig.lua")() end)
-if not success or type(config) ~= "table" then
-    term.setTextColor(colors.red)
-    print("WARNING: DomOS CONFIG UNVERIFIED. PLEASE CHECK ~/osconfig.lua")
-    print("PRESS ANY KEY TO CONTINUE STARTUP")
-    os.pullEvent("key")
-    config = {
-        version = "UNKNOWN",
-        role = "UNKNOWN",
-        primaryMonitor = "",
-    }
-    term.setTextColor(colors.green)
-end
-local env = {}
-if fs.exists("env.dat") then
-    local envFile = fs.open("env.dat", "r")
-    local envData = envFile.readAll()
-    envFile.close()
 
-    local envSuccess, loadedEnv = pcall(textutils.unserialize, envData)
-    if envSuccess and loadedEnv then
-        env = loadedEnv
-    end
-end
-local function getTarget()
-    local monitorName = config.primaryMonitor
-    
-    if monitorName and monitorName ~= "" then
-        local monitor = peripheral.wrap(monitorName)
-        if monitor then
-            local w, h = monitor.getSize()
-            return monitor, w, h
-        end
-    end
-    local w, h = term.getSize()
-    return term.current(), w, h
-end
+local domlib = require("/domlib")
+local env = domlib.loadEnv()
+local config = domlib.loadConfig()
 
 local function drawHeader(target, w)
     target.setCursorPos(1, 1)
     target.clearLine()
-    target.setBackgroundColor(colors.black)
-    target.setTextColor(colors.green)
+    domlib.bgColor(target)
+    domlib.tColor(target, "green")
     local rednetStatus = "[OFF]"
         if env and env.rednetEnabled then
             rednetStatus = "[ON]"
@@ -53,10 +20,10 @@ local function drawHeader(target, w)
     local netX = w - #headerNet + 1
     target.setCursorPos(netX, 1)
     if rednetStatus == "[OFF]" then
-        target.setTextColor(colors.red)
+        domlib.tColor(target, "red")
     end
     target.write(headerNet)
-    target.setTextColor(colors.green)
+    domlib.tColor(target, "green")
     target.setCursorPos(1, 2)
     target.write(string.rep("-", w))
 end
@@ -64,17 +31,17 @@ end
 local function drawFooter(target, w, h)
     target.setCursorPos(1, h)
     target.clearLine()
-    target.setBackgroundColor(colors.green)
-    target.setTextColor(colors.black)
+    domlib.bgColor(target, "green")
+    domlib.tColor(target, "black")
     target.write("[CTRL+R] REBOOT | [CTRL+T] SHELL ")
-    target.setBackgroundColor(colors.black)
-    target.setTextColor(colors.green)
+    domlib.bgColor(target, "black")
+    domlib.tColor(target, "green")
 end
 
-local target, w, h = getTarget()
+local target, w, h = domlib.getTarget(config.primaryMonitor)
 target.clear()
-target.setBackgroundColor(colors.black)
-target.setTextColor(colors.green)
+domlib.bgColor(target, "black")
+domlib.tColor(target, "green")
 
 local splashArt = [[
                                                                                                     
@@ -116,7 +83,7 @@ end
 sleep(2)
 
 while true do
-    target, w, h = getTarget()
+    target, w, h = domlib.getTarget(config.primaryMonitor)
     target.clear()
     drawHeader(target, w)
     drawFooter(target, w, h)
@@ -136,9 +103,9 @@ while true do
 
         local cmdSuccess, err = pcall(shell.run, input)
         if not cmdSuccess then
-            term.setTextColor(colors.red)
+            domlib.color("red")
             print("ERROR: " .. tostring(err))
-            term.setTextColor(colors.green)
+            domlib.color("green")
         end
 
         print("\n[PRESS ANY KEY TO RETURN TO DomOS]")

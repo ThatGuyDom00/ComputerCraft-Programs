@@ -1,44 +1,10 @@
 -- DomOS 2.0 startup script
-
--- Utility functions
-local defaultRate = 20 -- default rate of text speed: characters per second.
-local fastRate = 30 -- see above, but for faster typing.
-local function sPrint(text, rate)
-    if not rate then
-        rate = defaultRate
-    end
-    textutils.slowPrint(text, rate)
-end
-
-local function color(name)
-    name = name or "green"
-    term.setTextColor(colors[name])
-end
-
-local function resetColor()
-    term.setTextColor(colors.green)
-end
-
-local function nl()
-    sPrint("\n")
-end
-
-local function sPrintUpper(text, rate)
-    sPrint(string.upper(text), rate)
-end
-
-local function saveConfig(cfg)
-    local file = fs.open("osconfig.lua", "w")
-    file.writeLine("-- DomOS config file")
-    file.writeLine("")
-    file.writeLine("return " .. textutils.serialize(cfg))
-    file.close()
-end
+local domlib = require("/domlib")
 
 -- Load and validate the config file
 local ok, configFn = pcall(loadfile, "osconfig.lua")
 if not ok or not configFn then
-    color("red")
+    domlib.color("red")
     print("DOM OS CONFIG FILE MISSING OR FAILED TO LOAD")
     os.pullEvent("key")
     error()
@@ -46,7 +12,7 @@ end
 
 local ok2, config = pcall(configFn)
 if not ok2 or type(config) ~= "table" then
-    color("red")
+    domlib.color("red")
     print("DOM OS CONFIG FILE IS CORRUPTED OR INVALID")
     os.pullEvent("key")
     error()
@@ -55,38 +21,38 @@ end
 -- Bootscreen
 term.clear()
 term.setCursorPos(1, 1)
-resetColor()
+domlib.resetColor()
 local OSversion = config.version
-sPrint("DomOS VERSION " .. OSversion .. " INITIALIZING . . .")
-nl()
+domlib.sPrint("DomOS VERSION " .. OSversion .. " INITIALIZING . . .")
+domlib.nl()
 -- Peripheral Detection
-sPrint("DETECTING PERIPHERALS . . .")
-nl()
-color("yellow")
-sPrint("DO NOT ADD OR REMOVE ANY PERIPHERALS DURING THIS PROCESS!", fastRate)
-nl()
-resetColor()
+domlib.sPrint("DETECTING PERIPHERALS . . .")
+domlib.nl()
+domlib.color("yellow")
+domlib.sPrint("DO NOT ADD OR REMOVE ANY PERIPHERALS DURING THIS PROCESS!", domlib.fastRate)
+domlib.nl()
+domlib.resetColor()
 local numPeripherals = 0
 local peripherals = {}
 for _, name in ipairs(peripheral.getNames()) do
     if peripheral.isPresent(name) then
         local pName = peripheral.getType(name)
         if pName then
-            sPrintUpper(pName .. " DETECTED ON " .. name .. " SIDE.")
+            domlib.sPrintUpper(pName .. " DETECTED ON " .. name .. " SIDE.")
             numPeripherals = numPeripherals + 1
             table.insert(peripherals, {
             name = name,
             type = pName,
             })
-            nl()
+            domlib.nl()
         end
     end
 end
 if numPeripherals == 0 then
-    color("red")
-    sPrint("NO PERIPHERALS DETECTED.")
-    resetColor()
-    nl()
+    domlib.color("red")
+    domlib.sPrint("NO PERIPHERALS DETECTED.")
+    domlib.resetColor()
+    domlib.nl()
 end
 
 -- Role Menu
@@ -97,59 +63,59 @@ local roles = {
 }
 
 if config.role ~= "" then
-    sPrintUpper("ROLE SELECTED FROM CONFIG: " .. config.role)
-    nl()
+    domlib.sPrintUpper("ROLE SELECTED FROM CONFIG: " .. config.role)
+    domlib.nl()
 else
-sPrint("COMPUTER ROLE: " .. "\n" .. "[1] " .. roles[1] .. "\n" .. "[2] " .. roles[2])
+domlib.sPrint("COMPUTER ROLE: " .. "\n" .. "[1] " .. roles[1] .. "\n" .. "[2] " .. roles[2])
 io.write("SELECT ROLE (1-2): ")
 local roleInput = read()
 local roleIndex = tonumber(roleInput)
 if roleIndex == nil or roleIndex < 1 or roleIndex > #roles then
-    color("red")
-    sPrint("INVALID ROLE SELECTION. REBOOTING . . .")
+    domlib.color("red")
+    domlib.sPrint("INVALID ROLE SELECTION. REBOOTING . . .")
     sleep(2)
     os.reboot()
 end
-sPrintUpper("ROLE SELECTED: " .. roles[roleIndex])
+domlib.sPrintUpper("ROLE SELECTED: " .. roles[roleIndex])
 config.role = roles[roleIndex]
-saveConfig(config)
-nl()
-sPrint("CONFIGURATION SAVED.")
-nl()
+domlib.saveConfig(config)
+domlib.nl()
+domlib.sPrint("CONFIGURATION SAVED.")
+domlib.nl()
 end
 
 -- Rednet Setup
-sPrint("BEGINNING REDNET SETUP . . .")
+domlib.sPrint("BEGINNING REDNET SETUP . . .")
 local rednetEnabled = false
 local modemsOpened = 0
-nl()
+domlib.nl()
 for _, entry in pairs(peripherals) do
     if entry.type == "modem" then
         rednet.open(entry.name)
-        sPrintUpper("REDNET OPENED ON " .. entry.name .. " SIDE.")
+        domlib.sPrintUpper("REDNET OPENED ON " .. entry.name .. " SIDE.")
         modemsOpened = modemsOpened + 1
     end
 end
 if modemsOpened > 0 then
-    nl()
-    sPrint("REDNET CONNECTION VALIDATED.")
+    domlib.nl()
+    domlib.sPrint("REDNET CONNECTION VALIDATED.")
     rednetEnabled = true
-    nl()
+    domlib.nl()
 else
-    color("red")
-    sPrint("NO MODEM DETECTED. REDNET CONNECTION FAILED.")
-    resetColor()
+    domlib.color("red")
+    domlib.sPrint("NO MODEM DETECTED. REDNET CONNECTION FAILED.")
+    domlib.resetColor()
     rednetEnabled = false
-    nl()
+    domlib.nl()
 end
 
 -- Monitor Setup
 if config.primaryMonitor and config.primaryMonitor ~= "" then
-sPrint("PRIMARY MONITOR DETECTED FROM CONFIG.")
-nl()
+domlib.sPrint("PRIMARY MONITOR DETECTED FROM CONFIG.")
+domlib.nl()
 elseif config.primaryMonitor == "" then
-    sPrint("BEGINNING MONITOR SETUP . . .")
-    nl()
+    domlib.sPrint("BEGINNING MONITOR SETUP . . .")
+    domlib.nl()
     local monitorNames = {}
     for _, entry in pairs(peripherals) do
         if entry.type == "monitor" then
@@ -157,18 +123,18 @@ elseif config.primaryMonitor == "" then
         end
     end
     if #monitorNames == 0 then
-        sPrint("NO MONITORS DETECTED. SKIPPING MONITOR SETUP. . .")
-        nl()
+        domlib.sPrint("NO MONITORS DETECTED. SKIPPING MONITOR SETUP. . .")
+        domlib.nl()
     elseif #monitorNames == 1 then
-        sPrintUpper("PRIMARY MONITOR SET TO " .. monitorNames[1] .. " SIDE.")
+        domlib.sPrintUpper("PRIMARY MONITOR SET TO " .. monitorNames[1] .. " SIDE.")
         config.primaryMonitor = monitorNames[1]
-        saveConfig(config)
-        sPrint("CONFIGURATION SAVED.")
-        nl()
+        domlib.saveConfig(config)
+        domlib.sPrint("CONFIGURATION SAVED.")
+        domlib.nl()
     elseif #monitorNames >= 2 then
         -- Note: CTRL+T here will hard exit - desired behaviour. 
-        sPrint("MULTIPLE MONITORS DETECTED. PLEASE SELECT SIDE FOR PRIMARY MONITOR:")
-        nl()
+        domlib.sPrint("MULTIPLE MONITORS DETECTED. PLEASE SELECT SIDE FOR PRIMARY MONITOR:")
+        domlib.nl()
         for _, mName in ipairs(monitorNames) do
             print("[ " .. string.upper(mName) .. " ]")
         end
@@ -183,16 +149,16 @@ elseif config.primaryMonitor == "" then
                 if monitorInput == mName then
                     validMonitor = true
                     config.primaryMonitor = monitorInput
-                    saveConfig(config)
-                    sPrint("CONFIGURATION SAVED.")
-                    nl()
+                    domlib.saveConfig(config)
+                    domlib.sPrint("CONFIGURATION SAVED.")
+                    domlib.nl()
                     break
                 end
             end
             if not validMonitor then
-                color("red")
+                domlib.color("red")
                 print("INVALID MONITOR. SELECT MONITOR FROM OPTIONS SHOWN.")
-                resetColor()
+                domlib.resetColor()
             end
         end
     end
@@ -203,10 +169,10 @@ if config.primaryMonitor and config.primaryMonitor ~= "" then
         monitor.clear()
         monitor.setTextScale(1)
     else
-        color("yellow")
-        sPrint("NO MONITOR FOUND. SOME PROGRAMS MAY NOT FUNCTION CORRECTLY.")
-        resetColor()
-        nl()
+        domlib.color("yellow")
+        domlib.sPrint("NO MONITOR FOUND. SOME PROGRAMS MAY NOT FUNCTION CORRECTLY.")
+        domlib.resetColor()
+        domlib.nl()
     end
 end
 
@@ -218,8 +184,8 @@ local envFile = fs.open("env.dat", "w")
 envFile.write(textutils.serialize(env))
 envFile.close()
 
-sPrint("DomOS SUCCESSFULLY CONFIGURED. LAUNCHING DomOS RUNTIME . . .")
-resetColor()
+domlib.sPrint("DomOS SUCCESSFULLY CONFIGURED. LAUNCHING DomOS RUNTIME . . .")
+domlib.resetColor()
 sleep(2)
 term.clear()
 shell.run("domOSruntime.lua")
